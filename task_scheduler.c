@@ -184,6 +184,12 @@ dd_task_node_t *get_overdue_dd_task_list(void)
     return response.head;
 }
 
+void prune_dd_task_lists(void)
+{
+    request_t request = {.type = PRUNE_LISTS_REQUEST};
+    xQueueSend(g_request_queue, &request, portMAX_DELAY);
+}
+
 dd_task_node_t *get_complete_dd_task_list(void)
 {
     request_t  request  = {.type = GET_COMPLETED_LIST_REQUEST};
@@ -277,6 +283,11 @@ void dds_task(void *params)
 
                 case GET_OVERDUE_LIST_REQUEST:
                     send_response(OVERDUE_LIST_RESPONSE, g_overdue_list);
+                    break;
+
+                case PRUNE_LISTS_REQUEST:
+                    free_list(&g_completed_list);
+                    free_list(&g_overdue_list);
                     break;
             }
         }

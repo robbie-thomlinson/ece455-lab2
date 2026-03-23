@@ -109,9 +109,10 @@ void monitor_task(void *params)
             }
         }
 
-        /* update trackers */
-        last_completed = num_completed;
-        last_overdue   = num_overdue;
-        last_active    = num_active;
+        last_active = num_active;
+
+        prune_dd_task_lists();
+        last_completed = 0;
+        last_overdue   = 0;
     }
 }

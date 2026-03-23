@@ -36,6 +36,7 @@ void delete_dd_task(uint32_t task_id);
 dd_task_node_t *get_active_dd_task_list(void);
 dd_task_node_t *get_complete_dd_task_list(void);
 dd_task_node_t *get_overdue_dd_task_list(void);
+void prune_dd_task_lists(void);
 
 QueueHandle_t request_queue(void);
 QueueHandle_t response_queue(void);

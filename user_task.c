@@ -45,5 +45,6 @@ void user_task(void *raw_params)
     delete_dd_task(job->job_id);
 
     vSemaphoreDelete(job->start_sem);
+    job->start_sem = NULL;
     vTaskDelete(NULL);
 }
