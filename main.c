@@ -42,7 +42,7 @@ static void prvSetupHardware(void);
 TaskHandle_t dds_task_handle      = NULL;
 TaskHandle_t monitor_task_handle  = NULL;
 TaskHandle_t generator_handles[3] = {0};
-TaskHandle_t user_task_handles[3] = {0};
+static user_task_context_t user_task_contexts[3];
 
 // Test bench 1
 dd_task_params_t dd_task_params[3] = {
@@ -94,6 +94,25 @@ int main(void)
 /*  Task / timer creation helpers                                       */
 /* ------------------------------------------------------------------ */
 
+void create_user_tasks(void)
+{
+    for (int i = 0; i < 3; i++) {
+        user_task_contexts[i].task_id     = (uint32_t)(i + 1);
+        user_task_contexts[i].start_sem   = xSemaphoreCreateBinary();
+        user_task_contexts[i].current_job = NULL;
+        user_task_contexts[i].abort_flag  = 0;
+
+        char name[16];
+        snprintf(name, sizeof(name), "usr-%d", i + 1);
+
+        xTaskCreate(user_task, name, USER_TASK_STACK_SIZE,
+                    &user_task_contexts[i], INACTIVE_USER_TASK_PRIORITY,
+                    &user_task_contexts[i].t_handle);
+
+        register_user_task((uint32_t)(i + 1), &user_task_contexts[i]);
+    }
+}
+
 void create_generator_tasks(void)
 {
     for (int i = 0; i < 3; i++) {
@@ -125,6 +144,7 @@ void init(void)
     init_dds();
 
     create_system_tasks();
+    create_user_tasks();
     create_generator_tasks();
 }
 

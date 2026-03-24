@@ -84,15 +84,6 @@ void move_overdue_tasks(dd_task_node_t **active, dd_task_node_t **overdue, TickT
                 cur = prev->next;
             }
 
-            if (to_move->task->t_handle != NULL) {
-                vTaskDelete(to_move->task->t_handle);
-                to_move->task->t_handle = NULL;
-            }
-            if (to_move->task->start_sem != NULL) {
-                vSemaphoreDelete(to_move->task->start_sem);
-                to_move->task->start_sem = NULL;
-            }
-
             insert_task_sorted(overdue, to_move->task);
             vPortFree(to_move);
         } else {
@@ -108,9 +99,6 @@ void free_list(dd_task_node_t **head) {
         dd_task_node_t *next = cur->next;
 
         if (cur->task != NULL) {
-            if (cur->task->start_sem != NULL) {
-                vSemaphoreDelete(cur->task->start_sem);
-            }
             vPortFree(cur->task);
         }
 

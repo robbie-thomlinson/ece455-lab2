@@ -36,17 +36,9 @@ static dd_task_node_t *g_active_list    = NULL;
 static dd_task_node_t *g_completed_list = NULL;
 static dd_task_node_t *g_overdue_list   = NULL;
 
-/*
- * Semaphore handles for each user task, indexed by (task_id - 1).
- * Stored here so the DDS can give the correct semaphore on release
- * without exposing the dd_task_params_t internals.
- * The array is populated by register_user_task_sem(), called from main
- * after the semaphores are created.
- */
 #define MAX_USER_TASKS 8
-static SemaphoreHandle_t g_user_task_sems[MAX_USER_TASKS];
-static uint32_t          g_sem_task_ids[MAX_USER_TASKS];
-static uint32_t          g_sem_count = 0;
+static user_task_context_t *g_user_task_ctxs[MAX_USER_TASKS];
+static uint32_t             g_user_task_count = 0;
 
 /* ------------------------------------------------------------------ */
 /*  Private helpers                                                     */
@@ -111,12 +103,29 @@ static void send_response(response_type_t type, dd_task_node_t *head)
 /*  Public API                                                          */
 /* ------------------------------------------------------------------ */
 
-void register_user_task_sem(uint32_t task_id, SemaphoreHandle_t sem)
+void register_user_task(uint32_t task_id, user_task_context_t *ctx)
 {
-    if (g_sem_count < MAX_USER_TASKS) {
-        g_sem_task_ids[g_sem_count]  = task_id;
-        g_user_task_sems[g_sem_count] = sem;
-        g_sem_count++;
+    if (g_user_task_count < MAX_USER_TASKS) {
+        g_user_task_ctxs[g_user_task_count++] = ctx;
+    }
+}
+
+static user_task_context_t *find_ctx_by_task_id(uint32_t task_id)
+{
+    for (uint32_t i = 0; i < g_user_task_count; i++) {
+        if (g_user_task_ctxs[i]->task_id == task_id)
+            return g_user_task_ctxs[i];
+    }
+    return NULL;
+}
+
+static void set_abort_for_overdue_tasks(void)
+{
+    dd_task_node_t *cur = g_overdue_list;
+    while (cur != NULL) {
+        user_task_context_t *ctx = find_ctx_by_task_id(cur->task->task_id);
+        if (ctx != NULL) ctx->abort_flag = 1;
+        cur = cur->next;
     }
 }
 
@@ -225,28 +234,27 @@ void dds_task(void *params)
 
             /* Check for newly-overdue tasks before handling the request */
             move_overdue_tasks(&g_active_list, &g_overdue_list, cur_time);
+            set_abort_for_overdue_tasks();
 
             switch (request.type) {
 
 				case RELEASE_TASK_REQUEST: {
 					dd_task_t task = request.data.released_task;
-
 					dd_task_t *job = create_heap_copy_of_task(&task);
-					job->start_sem = xSemaphoreCreateBinary();
 
-					xTaskCreate(
-						user_task,
-						"job",
-						USER_TASK_STACK_SIZE,
-						job,                          // <-- SAFE pointer
-						INACTIVE_USER_TASK_PRIORITY,
-						&job->t_handle
-					);
+					user_task_context_t *ctx = find_ctx_by_task_id(job->task_id);
+					configASSERT(ctx != NULL);
 
-					insert_task_sorted(&g_active_list, job);   // store same pointer
+					job->t_handle  = ctx->t_handle;
+					job->start_sem = ctx->start_sem;
+
+					ctx->current_job = job;
+					ctx->abort_flag  = 0;
+
+					insert_task_sorted(&g_active_list, job);
 					update_task_priorities();
 
-					xSemaphoreGive(job->start_sem);
+					xSemaphoreGive(ctx->start_sem);
 
 					break;
 				}

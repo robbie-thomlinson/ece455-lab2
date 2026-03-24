@@ -16,10 +16,10 @@
 #include "semphr.h"
 
 /*
- * Call once per user task (before vTaskStartScheduler) to register the
- * binary semaphore that the DDS will give when that task's DD-Task is released.
+ * Call once per user task (before vTaskStartScheduler) to register
+ * the persistent task context with the DDS.
  */
-void register_user_task_sem(uint32_t task_id, SemaphoreHandle_t sem);
+void register_user_task(uint32_t task_id, user_task_context_t *ctx);
 
 void init_dds(void);
 void dds_task(void *params);

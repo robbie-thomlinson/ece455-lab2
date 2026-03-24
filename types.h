@@ -87,4 +87,12 @@ typedef struct {
     uint32_t execution_time;
 } dd_task_params_t;
 
+typedef struct {
+    uint32_t            task_id;
+    SemaphoreHandle_t   start_sem;
+    TaskHandle_t        t_handle;
+    volatile dd_task_t *current_job;
+    volatile uint32_t   abort_flag;
+} user_task_context_t;
+
 #endif /* TYPES_H_ */
